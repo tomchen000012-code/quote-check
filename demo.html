@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>多数据源行情校验 · Quote Check</title>
+<style>
+:root{--ink:#182746;--sub:#526482;--line:#d6dfeb;--blue:#244ea4;--soft:#f3f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:var(--ink);font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1070px;margin:auto;padding:28px 32px 60px}
+header,.bar,.brand,.actions,button{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:0 0 18px 0;font-size:13px;color:var(--sub)}
+.brand{font-size:15px;letter-spacing:.06em;color:var(--ink);font-weight:700}
+.mark{display:grid;grid-template-columns:repeat(2,6px);grid-template-rows:repeat(2,6px);gap:3px;padding:7px;border-radius:8px;background:#233e84}
+.mark i{background:white;border-radius:1px}.mark i:nth-child(3){background:#63d9c3}
+h1,h2,p{margin:0}h1{margin:28px 0 6px;font-size:clamp(25px,4vw,35px);line-height:1.35;letter-spacing:-.025em}h2{font-size:18px}
+p,footer{color:var(--sub)}button{cursor:pointer;font:inherit;color:inherit;padding:8px 14px;background:white;border:1px solid var(--line);border-radius:9px;justify-content:space-between}button:hover{border-color:#7187b4}
+:focus-visible{outline:3px solid #326cdc;outline-offset:3px}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:22px 0 28px}
+nav button{padding:14px 16px;font-size:14px;gap:6px;flex-wrap:wrap}
+nav b{font-size:24px;font-weight:650;line-height:1.2}
+nav button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink);box-shadow:0 4px 10px #1e36541a}
+nav span:before{content:"";display:inline-block;width:8px;height:8px;background:#91b1f4;border-radius:50%;margin-right:7px}
+[data-filter=ok] span:before{background:#24af8b}
+[data-filter=review] span:before{background:#eea632}
+[data-filter=blocked] span:before{background:#eb6478}
+[data-filter=halted] span:before{background:#93a1b8}
+.bar{margin:0 0 12px}.actions{font-size:13px;color:var(--sub);gap:8px}.actions button{padding:6px 12px}
+#count{margin-left:9px;color:var(--sub);font-size:13px;font-weight:400}
+details{background:white;border:1px solid var(--line);border-radius:12px;margin:0 0 8px}
+details[open]{border-color:#9cb2d9;box-shadow:0 3px 12px #16366508}
+summary{padding:15px 18px;display:grid;grid-template-columns:110px 103px 1fr 17px;align-items:center;gap:16px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover time{color:var(--blue)}time{font-size:15px;letter-spacing:.025em;font-weight:650}
+summary span:nth-child(3){font-size:14px;color:#43536e;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:13px;border-radius:6px;padding:4px 10px;justify-self:start;font-weight:570}
+.ok{background:#def5ed;color:#086650}.review{background:#fff1d5;color:#885006}.blocked{background:#ffe6eb;color:#9e304c}.halted{background:#edf0f6;color:#4d5c72}
+.arrow{color:var(--sub);text-align:center;font-size:18px;line-height:1}details[open] .arrow{transform:rotate(180deg)}
+.body{padding:0 18px 18px}.body p{border-top:1px solid #e2e8f0;padding:13px 0;font-size:13px;overflow-wrap:anywhere}
+.scroll{overflow:auto;border:1px solid #dfe5ee;border-radius:9px}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th,td{padding:9px 14px;border-bottom:1px solid #e3e9f2}
+thead th{color:#455a78;background:var(--soft);font-size:13px;font-weight:550}
+th:first-child,th:last-child,td:last-child{text-align:left}td:last-child{font-size:13px;color:var(--sub)}
+tbody tr:last-child>*{border:0}td.diff{background:#fff7e5;color:#8a4e0a;font-weight:650}
+footer{font-size:13px;line-height:1.8;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#empty{padding:30px;text-align:center}strong{color:var(--ink)}
+@media(max-width:850px){nav button{flex-direction:column;align-items:start;padding:12px}nav{gap:7px}}
+@media(max-width:650px){
+ main{padding:18px 14px 40px}header{padding-bottom:13px;font-size:12px}.brand{font-size:13px;gap:7px}h1{margin-top:22px}p{font-size:14px}
+ nav{display:flex;flex-wrap:wrap;margin:18px 0 24px}nav button{flex:1 1 29%;flex-direction:row;align-items:center;font-size:12px;gap:3px;padding:10px 8px}
+ nav b{font-size:17px}nav span:before{margin-right:4px;width:6px;height:6px}
+ summary{grid-template-columns:106px 1fr 20px;gap:7px;padding:12px 14px}summary span:nth-child(3){grid-row:2;grid-column:1/-1;font-size:13px}
+ .body{padding:0 12px 12px}td,th{padding:9px 12px}th:first-child{position:sticky;left:0;background:white;box-shadow:1px 0 var(--line)}
+ .actions button{padding:6px 9px}h2{font-size:16px}#count{margin-left:5px}.tag{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>QUOTE CHECK</div><span>虚构样本 · 离线演示</span></header>
+<h1>多数据源行情校验</h1>
+<p>选择一种状态，展开日期，对照开盘价、最高价、最低价、收盘价和成交量。浅黄色标出有效报价间存在分歧的列。</p>
+<nav aria-label="按状态筛选"><button type="button" data-filter="all" aria-pressed="true"><span>全部日期</span><b>12</b></button><button type="button" data-filter="ok" aria-pressed="false"><span>一致</span><b>3</b></button><button type="button" data-filter="review" aria-pressed="false"><span>需复核</span><b>4</b></button><button type="button" data-filter="blocked" aria-pressed="false"><span>无法确认</span><b>4</b></button><button type="button" data-filter="halted" aria-pressed="false"><span>停牌无报价</span><b>1</b></button></nav>
+<div class="bar"><h2>逐日核对<span id="count" role="status"></span></h2><div class="actions"><button id="expand" type="button">全部展开</button><button id="collapse" type="button">全部收起</button></div></div>
+<section aria-label="校验明细">
+<details data-state="ok"><summary><time>2099-03-02</time><span class="tag ok">一致</span><span>各来源的五个字段数值一致</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、B、C</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>40.00</td><td>42.00</td><td>39.00</td><td>41.00</td><td>800</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>40.00</td><td>42.00</td><td>39.00</td><td>41.00</td><td>800</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>40.00</td><td>42.00</td><td>39.00</td><td>41.00</td><td>800</td><td>整行相符</td></tr></tbody></table></div></div></details>
+<details data-state="review" open><summary><time>2099-03-03</time><span class="tag review">需复核</span><span>C 收盘价不同</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、B</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>41.00</td><td>43.00</td><td>40.00</td><td class="diff">42.50</td><td>950</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>41.00</td><td>43.00</td><td>40.00</td><td class="diff">42.50</td><td>950</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>41.00</td><td>43.00</td><td>40.00</td><td class="diff">42.05</td><td>950</td><td>收盘价不同</td></tr></tbody></table></div></div></details>
+<details data-state="review"><summary><time>2099-03-04</time><span class="tag review">需复核</span><span>B 缺失</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、C</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>42.50</td><td>44.00</td><td>42.00</td><td>43.00</td><td>720</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr><tr><th scope="row">C</th><td>42.50</td><td>44.00</td><td>42.00</td><td>43.00</td><td>720</td><td>整行相符</td></tr></tbody></table></div></div></details>
+<details data-state="review"><summary><time>2099-03-05</time><span class="tag review">需复核</span><span>C 收盘价超出当日高低范围</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、B</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>43.00</td><td>43.50</td><td>41.50</td><td>42.00</td><td>640</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>43.00</td><td>43.50</td><td>41.50</td><td>42.00</td><td>640</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>43.00</td><td>43.50</td><td>41.50</td><td>44.00</td><td>640</td><td>收盘价超出当日高低范围</td></tr></tbody></table></div></div></details>
+<details data-state="review"><summary><time>2099-03-06</time><span class="tag review">需复核</span><span>A 重复 2 条</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>B、C</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>42.00</td><td>43.00</td><td>40.00</td><td>40.50</td><td>580</td><td>重复 2 条</td></tr><tr><th scope="row">A</th><td>42.00</td><td>43.00</td><td>40.00</td><td>40.50</td><td>580</td><td>重复 2 条</td></tr><tr><th scope="row">B</th><td>42.00</td><td>43.00</td><td>40.00</td><td>40.50</td><td>580</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>42.00</td><td>43.00</td><td>40.00</td><td>40.50</td><td>580</td><td>整行相符</td></tr></tbody></table></div></div></details>
+<details data-state="ok"><summary><time>2099-03-09</time><span class="tag ok">一致</span><span>各来源的五个字段数值一致</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、B、C</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>40.5</td><td>42</td><td>40</td><td>41.2</td><td>860</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>40.50</td><td>42.00</td><td>40.00</td><td>41.20</td><td>860</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>40.500</td><td>42.000</td><td>40.000</td><td>41.200</td><td>860</td><td>整行相符</td></tr></tbody></table></div></div></details>
+<details data-state="blocked"><summary><time>2099-03-10</time><span class="tag blocked">无法确认</span><span>存在分歧的字段包括开盘价、收盘价、成交量 · 没有严格多数来源的完整日线一致</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>无</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td class="diff">41.30</td><td>43.00</td><td>40.00</td><td class="diff">42.00</td><td class="diff">700</td><td>无多数</td></tr><tr><th scope="row">B</th><td class="diff">41.20</td><td>43.00</td><td>40.00</td><td class="diff">42.10</td><td class="diff">700</td><td>无多数</td></tr><tr><th scope="row">C</th><td class="diff">41.20</td><td>43.00</td><td>40.00</td><td class="diff">42.00</td><td class="diff">710</td><td>无多数</td></tr></tbody></table></div></div></details>
+<details data-state="blocked"><summary><time>2099-03-11</time><span class="tag blocked">无法确认</span><span>A 缺失 · B 缺失 · C 缺失 · 当日无有效日线</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>无</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr><tr><th scope="row">B</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr><tr><th scope="row">C</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr></tbody></table></div></div></details>
+<details data-state="blocked"><summary><time>2099-03-12</time><span class="tag blocked">无法确认</span><span>A 缺失 · C 缺失 · 没有严格多数来源的完整日线一致</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>无</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr><tr><th scope="row">B</th><td>42.00</td><td>44.00</td><td>41.50</td><td>43.50</td><td>780</td><td>仅此来源有效</td></tr><tr><th scope="row">C</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>缺失</td></tr></tbody></table></div></div></details>
+<details data-state="halted"><summary><time>2099-03-13</time><span class="tag halted">停牌无报价</span><span>日历标明停牌，各来源均无报价</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为停牌　·　整行一致且过半的来源组　<strong>无</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>无报价</td></tr><tr><th scope="row">B</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>无报价</td></tr><tr><th scope="row">C</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>无报价</td></tr></tbody></table></div></div></details>
+<details data-state="blocked"><summary><time>2099-03-16</time><span class="tag blocked">无法确认</span><span>A 在停牌日仍有报价</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为停牌　·　整行一致且过半的来源组　<strong>无</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>43.50</td><td>44.00</td><td>43.00</td><td>43.25</td><td>120</td><td>停牌冲突</td></tr><tr><th scope="row">B</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>无报价</td></tr><tr><th scope="row">C</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>无报价</td></tr></tbody></table></div></div></details>
+<details data-state="ok"><summary><time>2099-03-17</time><span class="tag ok">一致</span><span>各来源的五个字段数值一致</span><span class="arrow" aria-hidden="true">⌄</span></summary><div class="body"><p>日历标记为交易日　·　整行一致且过半的来源组　<strong>A、B、C</strong></p><div class="scroll" tabindex="0"><table><thead><tr><th>来源</th><th>开盘价</th><th>最高价</th><th>最低价</th><th>收盘价</th><th>成交量</th><th>行检查</th></tr></thead><tbody><tr><th scope="row">A</th><td>43.25</td><td>45.00</td><td>43.00</td><td>44.00</td><td>920</td><td>整行相符</td></tr><tr><th scope="row">B</th><td>43.25</td><td>45.00</td><td>43.00</td><td>44.00</td><td>920</td><td>整行相符</td></tr><tr><th scope="row">C</th><td>43.25</td><td>45.00</td><td>43.00</td><td>44.00</td><td>920</td><td>整行相符</td></tr></tbody></table></div></div></details>
+<p id="empty" hidden>没有符合此条件的日期。</p>
+</section>
+<footer>
+<p><strong>需复核</strong> 表示过半来源的完整日线相同，其余来源有缺失、重复、异常或分歧。</p>
+<p><strong>无法确认</strong> 表示完整日线没有过半来源支持，或停牌日仍有报价。校验只说明来源能否相互印证，不自动改价或补齐数据。</p>
+</footer>
+</main>
+<script>
+'use strict';
+const filters = Array.from(document.querySelectorAll('[data-filter]'));
+const days = Array.from(document.querySelectorAll('details'));
+function show(key) {
+  filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === key)));
+  let count = 0;
+  for (const day of days) {
+    day.hidden = key !== 'all' && key !== day.dataset.state;
+    if (!day.hidden) count++;
+  }
+  document.getElementById('count').textContent = '显示 ' + count + ' 天';
+  document.getElementById('empty').hidden = count > 0;
+}
+filters.forEach(button => button.addEventListener('click', () => show(button.dataset.filter)));
+function expand(value) {
+  days.forEach(day => { if (!day.hidden) day.open = value; });
+}
+document.getElementById('expand').addEventListener('click', () => expand(true));
+document.getElementById('collapse').addEventListener('click', () => expand(false));
+show('all');
+</script>
+</body>
+</html>

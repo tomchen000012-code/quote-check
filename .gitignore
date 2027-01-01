@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env*
+.DS_Store
+*.csv
+!sessions.csv
+!quotes.csv
+*.json
+*.html
+!demo.html
+!report.html
+*.log
